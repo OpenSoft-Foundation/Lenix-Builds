@@ -39,14 +39,21 @@ jobs:
       # Clone sibling repositories next to UCS-kernel.
       - name: Clone sibling repositories
         run: |
-          for repo in moonshine UCShell Kadaver pkgman Bash-UCS; do
+          for repo in moonshine UCShell Kadaver pkgman Bash-UCS UCS-Build-Tools; do
             git clone --depth 1 https://github.com/OpenSoft-Foundation/$repo.git ws/$repo
           done
 
-      # Create disk/bin directory in UCS-kernel
+      # Create disk/bin directory in UCS-kernel (disk/ is gitignored).
       - name: Create disk/bin directory
         run: |
           mkdir -p ws/UCS-kernel/disk/bin
+
+      # Copy mkfs.py/mkpkg.py (and friends) from UCS-Build-Tools so the
+      # kernel Makefile can find tools/mkfs.py next to itself.
+      - name: Copy build tools into UCS-kernel
+        run: |
+          mkdir -p ws/UCS-kernel/tools
+          cp -r ws/UCS-Build-Tools/tools/. ws/UCS-kernel/tools/
 
       # Build the static non-PIE x86_64 ET_EXEC bash payload (Bash-UCS).
       - name: Build Bash-UCS payload
