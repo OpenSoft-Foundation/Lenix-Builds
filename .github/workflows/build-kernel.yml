@@ -13,6 +13,11 @@ on:
         description: "UCS-kernel commit (branch, tag, or SHA)"
         required: false
         default: "main"
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
 
 permissions:
   contents: write
@@ -27,7 +32,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: OpenSoft-Foundation/UCS-kernel
-          ref: ${{ inputs.kernel_ref || 'main' }}
+          ref: ${{ inputs.kernel_ref || github.ref_name }}
           path: ws/UCS-kernel
 
       # Install the toolchain bits needed to build the kernel and Bash.
@@ -69,21 +74,6 @@ jobs:
       # Build the kernel image (../Builds/ucs.img relative to ws/UCS-kernel).
       - name: Build UCS kernel image
         run: make -C ws/UCS-kernel
-
-      # Diagnostic: capture environment and QEMU debug output on failures.
-      - name: Diagnose QEMU boot
-        continue-on-error: true
-        run: |
-          uname -a
-          ls -la /dev/kvm || true
-          qemu-system-x86_64 --version
-          gcc --version | head -1
-          ld --version | head -1
-          timeout 10 qemu-system-x86_64 -drive format=raw,file=ws/Builds/ucs.img -m 128M -no-reboot -display none -serial file:/tmp/diag-serial.log -d int,cpu_reset,guest_errors -D /tmp/diag-qemu.log || true
-          echo "--- serial ---"
-          cat /tmp/diag-serial.log || true
-          echo "--- qemu debug (first 200 lines) ---"
-          head -n 200 /tmp/diag-qemu.log || true
 
       # Run the automated boot / shell / memory / ring-3 / PS/2 tests.
       - name: Run boot smoke tests

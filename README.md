@@ -13,7 +13,7 @@ image from a `UCS-kernel` commit and publishes it as a GitHub artifact
   2. Installs build dependencies (`build-essential`, `gcc`, `python3`,
      `qemu`, etc.).
   3. Clones sibling repositories (`moonshine`, `UCShell`, `Kadaver`,
-     `pkgman`, `Bash-UCS`) next to `UCS-kernel`.
+     `pkgman`, `Bash-UCS`, `UCS-Build-Tools`) next to `UCS-kernel`.
   4. Builds the static non-PIE x86_64 `ET_EXEC` bash payload
      (`Bash-UCS/scripts/build-bash.sh`).
   5. Stages the resulting bash binary into `disk/bin/bash`.
