@@ -52,7 +52,7 @@ jobs:
       # kernel Makefile can find tools/mkfs.py next to itself.
       - name: Copy build tools into UCS-kernel
         run: |
-          rm -rf ws/UCS-kernel/tools
+          rm -f ws/UCS-kernel/tools/mkfs.py ws/UCS-kernel/tools/test_boot.py
           cp -r ws/UCS-Build-Tools/tools/. ws/UCS-kernel/tools/
 
       # Build the static non-PIE x86_64 ET_EXEC bash payload (Bash-UCS).
