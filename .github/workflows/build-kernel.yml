@@ -51,6 +51,7 @@ jobs:
       # Stage the bash binary into the kernel's disk tree.
       - name: Put bash binary in disk/bin/bash
         run: |
+          mkdir -p ws/UCS-kernel/disk/bin
           cp ws/Bash-UCS/build/bash ws/UCS-kernel/disk/bin/bash
 
       # Build the kernel image (../Builds/ucs.img relative to ws/UCS-kernel).
