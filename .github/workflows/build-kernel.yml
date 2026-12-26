@@ -70,6 +70,21 @@ jobs:
       - name: Build UCS kernel image
         run: make -C ws/UCS-kernel
 
+      # Diagnostic: capture environment and QEMU debug output on failures.
+      - name: Diagnose QEMU boot
+        continue-on-error: true
+        run: |
+          uname -a
+          ls -la /dev/kvm || true
+          qemu-system-x86_64 --version
+          gcc --version | head -1
+          ld --version | head -1
+          timeout 10 qemu-system-x86_64 -drive format=raw,file=ws/Builds/ucs.img -m 128M -no-reboot -display none -serial file:/tmp/diag-serial.log -d int,cpu_reset,guest_errors -D /tmp/diag-qemu.log || true
+          echo "--- serial ---"
+          cat /tmp/diag-serial.log || true
+          echo "--- qemu debug (first 200 lines) ---"
+          head -n 200 /tmp/diag-qemu.log || true
+
       # Run the automated boot / shell / memory / ring-3 / PS/2 tests.
       - name: Run boot smoke tests
         run: |
@@ -78,6 +93,7 @@ jobs:
 
       # Upload the built image as a GitHub artifact.
       - name: Upload image artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ucs-kernel-image
