@@ -43,6 +43,11 @@ jobs:
             git clone --depth 1 https://github.com/OpenSoft-Foundation/$repo.git ws/$repo
           done
 
+      # Create disk/bin directory in UCS-kernel
+      - name: Create disk/bin directory
+        run: |
+          mkdir -p ws/UCS-kernel/disk/bin
+
       # Build the static non-PIE x86_64 ET_EXEC bash payload (Bash-UCS).
       - name: Build Bash-UCS payload
         run: |
