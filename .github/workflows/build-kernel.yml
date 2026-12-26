@@ -71,15 +71,36 @@ jobs:
           mkdir -p ws/UCS-kernel/disk/bin
           cp ws/Bash-UCS/build/bash ws/UCS-kernel/disk/bin/bash
 
+      # Resolve the release version and whether this is a prerelease.
+      # v* refs/tags are stable releases; everything else is an unstable
+      # prerelease named after the kernel commit.
+      - name: Determine release metadata
+        run: |
+          src_ref="${{ inputs.kernel_ref || github.ref_name }}"
+          sha=$(git -C ws/UCS-kernel rev-parse --short HEAD)
+          full_sha=$(git -C ws/UCS-kernel rev-parse HEAD)
+          if [[ "$src_ref" == v* ]]; then
+            version="$src_ref"
+            prerelease=false
+          else
+            version="unstable-${sha}"
+            prerelease=true
+          fi
+          echo "UCS_VERSION=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=UCS $version" >> "$GITHUB_ENV"
+          echo "IS_PRERELEASE=$prerelease" >> "$GITHUB_ENV"
+          echo "KERNEL_COMMIT=$full_sha" >> "$GITHUB_ENV"
+          echo "SOURCE_REF=$src_ref" >> "$GITHUB_ENV"
+
       # Build the kernel image (../Builds/ucs.img relative to ws/UCS-kernel).
       - name: Build UCS kernel image
-        run: make -C ws/UCS-kernel
+        run: make -C ws/UCS-kernel UCS_VERSION="$UCS_VERSION"
 
       # Run the automated boot / shell / memory / ring-3 / PS/2 tests.
       - name: Run boot smoke tests
         run: |
-          version="unstable-$(git -C ws/UCS-kernel rev-parse --short HEAD)"
-          python3 ws/UCS-kernel/tools/test_boot.py ws/Builds/ucs.img --expected-version "$version"
+          python3 ws/UCS-kernel/tools/test_boot.py ws/Builds/ucs.img --expected-version "$UCS_VERSION"
 
       # Upload the built image as a GitHub artifact.
       - name: Upload image artifact
@@ -88,3 +109,32 @@ jobs:
         with:
           name: ucs-kernel-image
           path: ws/Builds/ucs.img
+
+      # Publish the image as a GitHub Release (prerelease for unstable builds,
+      # full release for stable v* versions). Re-runs update the release.
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          notes=$(printf 'Automated UCS build.\n\n- Version: `%s`\n- Kernel commit: `%s`\n- Source ref: `%s`\n' \
+            "$UCS_VERSION" "$KERNEL_COMMIT" "$SOURCE_REF")
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_NAME" --notes "$notes"
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              gh release edit "$RELEASE_TAG" --prerelease=true --latest=false
+            else
+              gh release edit "$RELEASE_TAG" --prerelease=false --latest=true
+            fi
+            gh release upload "$RELEASE_TAG" ws/Builds/ucs.img --clobber
+          else
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              gh release create "$RELEASE_TAG" ws/Builds/ucs.img \
+                --title "$RELEASE_NAME" --notes "$notes" \
+                --prerelease --latest=false
+            else
+              gh release create "$RELEASE_TAG" ws/Builds/ucs.img \
+                --title "$RELEASE_NAME" --notes "$notes" \
+                --prerelease=false --latest=true
+            fi
+          fi
