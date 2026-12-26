@@ -75,10 +75,12 @@ jobs:
       # v* refs/tags are stable releases; everything else is an unstable
       # prerelease named after the kernel commit.
       - name: Determine release metadata
+        id: meta
         run: |
           src_ref="${{ inputs.kernel_ref || github.ref_name }}"
           sha=$(git -C ws/UCS-kernel rev-parse --short HEAD)
           full_sha=$(git -C ws/UCS-kernel rev-parse HEAD)
+          arch=x86_64
           if [[ "$src_ref" == v* ]]; then
             version="$src_ref"
             prerelease=false
@@ -86,16 +88,28 @@ jobs:
             version="unstable-${sha}"
             prerelease=true
           fi
+          release_name="Lenix ${version}"
+          release_file="lenix-${arch}.img"
+          artifact_name="lenix-${arch}-image"
           echo "UCS_VERSION=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$version" >> "$GITHUB_ENV"
-          echo "RELEASE_NAME=UCS $version" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=$release_name" >> "$GITHUB_ENV"
+          echo "RELEASE_FILE=$release_file" >> "$GITHUB_ENV"
+          echo "TARGET_ARCH=$arch" >> "$GITHUB_ENV"
           echo "IS_PRERELEASE=$prerelease" >> "$GITHUB_ENV"
           echo "KERNEL_COMMIT=$full_sha" >> "$GITHUB_ENV"
           echo "SOURCE_REF=$src_ref" >> "$GITHUB_ENV"
+          echo "release_file=$release_file" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
 
       # Build the kernel image (../Builds/ucs.img relative to ws/UCS-kernel).
       - name: Build UCS kernel image
         run: make -C ws/UCS-kernel UCS_VERSION="$UCS_VERSION"
+
+      # Stage the image under the arch-specific Lenix release filename.
+      - name: Stage release image
+        run: |
+          cp ws/Builds/ucs.img "ws/Builds/$RELEASE_FILE"
 
       # Run the automated boot / shell / memory / ring-3 / PS/2 tests.
       - name: Run boot smoke tests
@@ -107,8 +121,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ucs-kernel-image
-          path: ws/Builds/ucs.img
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: ws/Builds/${{ steps.meta.outputs.release_file }}
 
       # Publish the image as a GitHub Release (prerelease for unstable builds,
       # full release for stable v* versions). Re-runs update the release.
@@ -117,8 +131,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes=$(printf 'Automated UCS build.\n\n- Version: `%s`\n- Kernel commit: `%s`\n- Source ref: `%s`\n' \
-            "$UCS_VERSION" "$KERNEL_COMMIT" "$SOURCE_REF")
+          notes=$(printf 'Automated Lenix build.\n\n- Version: `%s`\n- Architecture: `%s`\n- Kernel commit: `%s`\n- Source ref: `%s`\n' \
+            "$UCS_VERSION" "$TARGET_ARCH" "$KERNEL_COMMIT" "$SOURCE_REF")
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --title "$RELEASE_NAME" --notes "$notes"
             if [ "$IS_PRERELEASE" = "true" ]; then
@@ -126,14 +140,19 @@ jobs:
             else
               gh release edit "$RELEASE_TAG" --prerelease=false --latest=true
             fi
-            gh release upload "$RELEASE_TAG" ws/Builds/ucs.img --clobber
+            for asset in $(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); do
+              if [ "$asset" != "$RELEASE_FILE" ]; then
+                gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+              fi
+            done
+            gh release upload "$RELEASE_TAG" "ws/Builds/$RELEASE_FILE" --clobber
           else
             if [ "$IS_PRERELEASE" = "true" ]; then
-              gh release create "$RELEASE_TAG" ws/Builds/ucs.img \
+              gh release create "$RELEASE_TAG" "ws/Builds/$RELEASE_FILE" \
                 --title "$RELEASE_NAME" --notes "$notes" \
                 --prerelease --latest=false
             else
-              gh release create "$RELEASE_TAG" ws/Builds/ucs.img \
+              gh release create "$RELEASE_TAG" "ws/Builds/$RELEASE_FILE" \
                 --title "$RELEASE_NAME" --notes "$notes" \
                 --prerelease=false --latest=true
             fi

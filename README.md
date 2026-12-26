@@ -1,8 +1,9 @@
 # UCS-Builds
 
 UCS-Builds holds the GitHub Actions workflow that builds the UCS kernel
-image from a `UCS-kernel` commit and publishes it as a GitHub artifact
-and a GitHub Release.
+image from a `UCS-kernel` commit and publishes the prebuilt distribution,
+called **Lenix**, as a GitHub artifact and GitHub Release. The kernel itself
+keeps the UCS name and version banner; only release-facing names use Lenix.
 
 ## Contents
 
@@ -21,14 +22,16 @@ and a GitHub Release.
      `../Builds/ucs.img`).
   7. Runs `tools/test_boot.py` (serial shell/memory/ring‑3, Ctrl+C
      interrupt, PS/2 keyboard IRQ).
-  8. Uploads the built image as the `ucs-kernel-image` artifact.
-  9. Publishes a GitHub Release with `ucs.img` attached:
-     - Push to `main` (or non-`v*` `kernel_ref`) → unstable prerelease tagged
-       `unstable-<short-commit>`.
+  8. Uploads the built image as the arch-specific `lenix-<arch>-image`
+     artifact (currently `lenix-x86_64-image`).
+  9. Publishes a GitHub Release named `Lenix <version>` with
+     `lenix-<arch>.img` attached (currently `lenix-x86_64.img`):
+     - Push to `main` (or non-`v*` `kernel_ref`) → unstable prerelease titled
+       `Lenix unstable-<short-commit>`, tagged `unstable-<short-commit>`.
      - Push of a `v*` tag (or `kernel_ref` starting with `v`) → full stable
-       release tagged with the requested version and marked latest.
+       release titled `Lenix <tag>`, tagged with the version and marked latest.
      - Re-running a build for an existing tag updates that release's asset
-       and metadata.
+       and metadata, removing stale assets with old filenames.
 
 ## Setup
 
