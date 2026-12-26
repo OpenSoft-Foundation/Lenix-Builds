@@ -29,6 +29,7 @@ jobs:
           repository: OpenSoft-Foundation/UCS-kernel
           ref: ${{ inputs.kernel_ref || 'main' }}
           path: ws/UCS-kernel
+          token: ${{ secrets.ORG_PAT }}
 
       # Install the toolchain bits needed to build the kernel and Bash.
       - name: Install build dependencies
@@ -38,9 +39,11 @@ jobs:
 
       # Clone sibling repositories next to UCS-kernel.
       - name: Clone sibling repositories
+        env:
+          GH_TOKEN: ${{ secrets.ORG_PAT }}
         run: |
           for repo in moonshine UCShell Kadaver pkgman Bash-UCS; do
-            git clone --depth 1 https://github.com/OpenSoft-Foundation/$repo.git ws/$repo
+            git clone --depth 1 https://x-access-token:${GH_TOKEN}@github.com/OpenSoft-Foundation/$repo.git ws/$repo
           done
 
       # Build the static non-PIE x86_64 ET_EXEC bash payload (Bash-UCS).
