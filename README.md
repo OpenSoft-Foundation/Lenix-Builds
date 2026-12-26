@@ -25,21 +25,12 @@ image from a `UCS-kernel` commit and publishes it as a GitHub artifact
 
 ## Setup
 
-Add a secret named `ORG_PAT` to this repo
-(Settings → Secrets and variables → Actions → Repository secrets). It
-must be a GitHub PAT with read access to all private sibling repos:
-
-- `OpenSoft-Foundation/moonshine`
-- `OpenSoft-Foundation/UCShell`
-- `OpenSoft-Foundation/Kadaver`
-- `OpenSoft-Foundation/PKGMan`
-- `OpenSoft-Foundation/Bash-UCS`
-- `OpenSoft-Foundation/UCS-kernel`
+None required. All sibling repositories
+(`moonshine`, `UCShell`, `Kadaver`, `pkgman`, `Bash-UCS`, and
+`UCS-kernel`) are public, so the workflow clones them without
+authentication.
 
 ## Triggers
 
 - `workflow_dispatch` — run manually with optional `kernel_ref`.
 - Push to `main` or tags matching `v*`.
-
-The workflow requires the `ORG_PAT` secret because several sibling repos
-are private.
